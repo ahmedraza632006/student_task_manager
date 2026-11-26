@@ -4,9 +4,9 @@ void main() {
   runApp(const StudentTaskManagerApp());
 }
 
-const Color primaryColor = Color(0xFF5146E5);
-const Color darkColor = Color(0xFF202044);
-const Color backgroundColor = Color(0xFFF6F7FB);
+const Color primaryColor = Color(0xFF2563EB);
+const Color darkColor = Color(0xFF172B4D);
+const Color backgroundColor = Color(0xFFF5F8FF);
 
 final Map<String, Map<String, String>> registeredUsers = {};
 
@@ -41,7 +41,7 @@ class StudentTaskManagerApp extends StatelessWidget {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE7E8F0)),
+            borderSide: const BorderSide(color: Color(0xFFDFE7F3)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
@@ -112,8 +112,8 @@ class _WelcomePageState extends State<WelcomePage>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFF7F6FF),
-              Color(0xFFEEEAFE),
+              Color(0xFFEFF6FF),
+              Color(0xFFF5F8FF),
               Colors.white,
             ],
           ),
@@ -132,7 +132,7 @@ class _WelcomePageState extends State<WelcomePage>
                       height: 180,
                       width: 180,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDCD8FF)
+                        color: const Color(0xFFDBEAFE)
                             .withValues(alpha: 0.55),
                         shape: BoxShape.circle,
                       ),
@@ -199,7 +199,7 @@ class _WelcomePageState extends State<WelcomePage>
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  Color(0xFF7770F2),
+                                  Color(0xFF60A5FA),
                                   primaryColor,
                                 ],
                               ),
@@ -294,7 +294,7 @@ class _WelcomePageState extends State<WelcomePage>
                             color: Colors.white.withValues(alpha: 0.82),
                             borderRadius: BorderRadius.circular(30),
                             border: Border.all(
-                              color: const Color(0xFFE4E1FF),
+                              color: const Color(0xFFDBEAFE),
                             ),
                           ),
                           child: const Row(
@@ -336,7 +336,7 @@ class _WelcomePageState extends State<WelcomePage>
                           style: TextStyle(
                             fontSize: 15,
                             height: 1.55,
-                            color: Color(0xFF696981),
+                            color: Color(0xFF64748B),
                           ),
                         ),
                         const SizedBox(height: 22),
@@ -534,7 +534,7 @@ class _LoginPageState extends State<LoginPage> {
                   height: 66,
                   width: 66,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE9E7FF),
+                    color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Icon(
@@ -804,7 +804,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   height: 66,
                   width: 66,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE9E7FF),
+                    color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Icon(
@@ -1081,7 +1081,7 @@ class _TaskHomePageState extends State<TaskHomePage> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEDEBFF),
+                      color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: const Icon(
@@ -1408,7 +1408,7 @@ class _TaskHomePageState extends State<TaskHomePage> {
                   return ChoiceChip(
                     label: Text(filter),
                     selected: _selectedFilter == filter,
-                    selectedColor: const Color(0xFFE5E3FF),
+                    selectedColor: const Color(0xFFDBEAFE),
                     onSelected: (selected) {
                       setState(() {
                         _selectedFilter = filter;
