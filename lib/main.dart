@@ -11,7 +11,8 @@ void main() async {
 
 const Color primaryColor = Color(0xFF2563EB);
 const Color darkColor = Color(0xFF172B4D);
-const Color backgroundColor = Color(0xFFF5F8FF);
+const Color backgroundColor = Color(0xFFF7F7FC);
+const Color surfaceColor = Color(0xFFFFFFFF);
 
 final Map<String, Map<String, String>> registeredUsers = {};
 final List<StudyTask> allTasks = [];
@@ -88,6 +89,7 @@ class StudyTask {
     required this.dueDate,
     this.ownerEmail = '',
     this.isCompleted = false,
+    this.completedAt,
   });
 
   final String id;
@@ -97,6 +99,7 @@ class StudyTask {
   DateTime dueDate;
   String ownerEmail;
   bool isCompleted;
+  DateTime? completedAt;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -106,6 +109,7 @@ class StudyTask {
     'dueDate': dueDate.toIso8601String(),
     'ownerEmail': ownerEmail,
     'isCompleted': isCompleted,
+    'completedAt': completedAt?.toIso8601String(),
   };
 
   factory StudyTask.fromJson(Map<String, dynamic> json) {
@@ -117,6 +121,9 @@ class StudyTask {
       dueDate: DateTime.parse(json['dueDate'] as String),
       ownerEmail: json['ownerEmail'] as String? ?? '',
       isCompleted: json['isCompleted'] as bool? ?? false,
+      completedAt: json['completedAt'] == null
+          ? null
+          : DateTime.tryParse(json['completedAt'] as String),
     );
   }
 }
@@ -151,6 +158,19 @@ class StudentTaskManagerApp extends StatelessWidget {
             useMaterial3: true,
             brightness: Brightness.light,
             scaffoldBackgroundColor: backgroundColor,
+            cardColor: surfaceColor,
+            dividerColor: const Color(0xFFE5ECF6),
+            textTheme: ThemeData.light().textTheme.apply(
+              bodyColor: darkColor,
+              displayColor: darkColor,
+            ),
+            navigationBarTheme: NavigationBarThemeData(
+              backgroundColor: Colors.white,
+              indicatorColor: primaryColor.withOpacity(0.12),
+              elevation: 0,
+              labelTextStyle: MaterialStateProperty.resolveWith((states) =>
+                  TextStyle(fontSize: 11, fontWeight: states.contains(MaterialState.selected) ? FontWeight.w800 : FontWeight.w500)),
+            ),
             colorScheme: ColorScheme.fromSeed(
               seedColor: primaryColor,
               brightness: Brightness.light,
@@ -160,6 +180,7 @@ class StudentTaskManagerApp extends StatelessWidget {
               foregroundColor: darkColor,
               elevation: 0,
               centerTitle: false,
+              titleTextStyle: TextStyle(color: darkColor, fontSize: 20, fontWeight: FontWeight.w800),
             ),
             inputDecorationTheme: InputDecorationTheme(
               filled: true,
@@ -367,7 +388,7 @@ class _WelcomePageState extends State<WelcomePage>
                           backgroundColor: primaryColor,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(17),
+                            borderRadius: BorderRadius.circular(20),
                           ),
                         ),
                         onPressed: () {
@@ -931,7 +952,10 @@ class _TaskHomePageState extends State<TaskHomePage> {
   }
 
   Future<void> _toggleTask(StudyTask task, bool? value) async {
-    setState(() => task.isCompleted = value ?? false);
+    setState(() {
+      task.isCompleted = value ?? false;
+      task.completedAt = task.isCompleted ? DateTime.now() : null;
+    });
     await AppStorage.saveTasks();
   }
 
@@ -989,6 +1013,15 @@ class _TaskHomePageState extends State<TaskHomePage> {
     }
   }
 
+  void _openAnalytics() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AnalyticsPage(tasks: _myTasks),
+      ),
+    );
+  }
+
   void _showInfo(String title, String message) {
     showDialog<void>(
       context: context,
@@ -1031,7 +1064,7 @@ class _TaskHomePageState extends State<TaskHomePage> {
       appBar: AppBar(
         title: Text(
           _sectionTitle,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.4),
         ),
         actions: [
           IconButton(
@@ -1064,6 +1097,8 @@ class _TaskHomePageState extends State<TaskHomePage> {
       )
           : null,
       bottomNavigationBar: NavigationBar(
+        height: 70,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
             setState(() => _selectedIndex = index),
@@ -1155,6 +1190,14 @@ class _TaskHomePageState extends State<TaskHomePage> {
             _drawerItem(Icons.checklist_outlined, 'My Tasks', 1),
             _drawerItem(Icons.calendar_month_outlined, 'Calendar', 2),
             _drawerItem(Icons.person_outline_rounded, 'Profile', 3),
+            ListTile(
+              leading: const Icon(Icons.insights_rounded, color: primaryColor),
+              title: const Text('Study Analytics'),
+              onTap: () {
+                Navigator.pop(context);
+                _openAnalytics();
+              },
+            ),
             const Divider(height: 24),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
@@ -1246,14 +1289,52 @@ class _TaskHomePageState extends State<TaskHomePage> {
       children: [
         Text(
           'Hello, $greetingName 👋',
-          style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.7),
         ),
         const SizedBox(height: 5),
         Text(
           'Ready to make today productive?',
           style: TextStyle(color: Theme.of(context).hintColor),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFEAF0FA)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: primaryColor.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(Icons.auto_graph_rounded, color: primaryColor),
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Your study insights', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    SizedBox(height: 3),
+                    Text('See your progress and weekly activity', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: _openAnalytics,
+                style: IconButton.styleFrom(backgroundColor: primaryColor, foregroundColor: Colors.white),
+                icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -1844,6 +1925,160 @@ class _TaskHomePageState extends State<TaskHomePage> {
   }
 }
 
+class AnalyticsPage extends StatelessWidget {
+  const AnalyticsPage({super.key, required this.tasks});
+
+  final List<StudyTask> tasks;
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = tasks.where((task) => task.isCompleted).length;
+    final pending = tasks.length - completed;
+    final percentage = tasks.isEmpty ? 0.0 : completed / tasks.length;
+    final today = DateTime.now();
+    final monday = DateTime(today.year, today.month, today.day)
+        .subtract(Duration(days: today.weekday - 1));
+    final weekCounts = List<int>.generate(7, (index) {
+      final day = DateTime(monday.year, monday.month, monday.day + index);
+      return tasks.where((task) => task.completedAt != null &&
+          task.completedAt!.year == day.year &&
+          task.completedAt!.month == day.month &&
+          task.completedAt!.day == day.day).length;
+    });
+    final maxCount = weekCounts.fold<int>(0, (a, b) => a > b ? a : b);
+    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      appBar: AppBar(
+        title: const Text('Study Analytics'),
+        backgroundColor: backgroundColor,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+        children: [
+          const Text('Your progress at a glance', style: TextStyle(fontSize: 14, color: Color(0xFF64748B))),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF60A5FA), primaryColor], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [BoxShadow(color: primaryColor.withOpacity(0.18), blurRadius: 22, offset: const Offset(0, 10))],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('COMPLETION RATE', style: TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    Text('${(percentage * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 5),
+                    Text('$completed of ${tasks.length} tasks completed', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ]),
+                ),
+                SizedBox(
+                  width: 82,
+                  height: 82,
+                  child: Stack(alignment: Alignment.center, children: [
+                    SizedBox.expand(child: CircularProgressIndicator(value: percentage, strokeWidth: 8, backgroundColor: Colors.white24, valueColor: const AlwaysStoppedAnimation(Colors.white))),
+                    const Icon(Icons.trending_up_rounded, color: Colors.white, size: 29),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(children: [
+            Expanded(child: _AnalyticsMetric(title: 'Completed', value: '$completed', icon: Icons.check_circle_rounded, color: const Color(0xFF1B9A78))),
+            const SizedBox(width: 12),
+            Expanded(child: _AnalyticsMetric(title: 'Pending', value: '$pending', icon: Icons.hourglass_bottom_rounded, color: const Color(0xFFE5A23B))),
+          ]),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(23), border: Border.all(color: const Color(0xFFEAF0FA))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Weekly productivity', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: darkColor)),
+              const SizedBox(height: 5),
+              const Text('Tasks completed each day', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              const SizedBox(height: 22),
+              SizedBox(
+                height: 150,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: List.generate(7, (index) {
+                  final count = weekCounts[index];
+                  final barHeight = maxCount == 0 ? 5.0 : 12.0 + (count / maxCount) * 88;
+                  final isToday = index == today.weekday - 1;
+                  return Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text('$count', style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 7),
+                    AnimatedContainer(duration: const Duration(milliseconds: 350), height: barHeight, width: 19, decoration: BoxDecoration(color: isToday ? primaryColor : const Color(0xFFDCD9FF), borderRadius: BorderRadius.circular(9))),
+                    const SizedBox(height: 9),
+                    Text(days[index], style: TextStyle(fontSize: 11, fontWeight: isToday ? FontWeight.w900 : FontWeight.w600, color: isToday ? primaryColor : const Color(0xFF64748B))),
+                  ]));
+                })),
+              ),
+              const SizedBox(height: 8),
+              if (tasks.where((task) => task.completedAt != null).isEmpty)
+                const Text('Complete tasks to start building your weekly activity chart.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(23), border: Border.all(color: const Color(0xFFEAF0FA))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Task overview', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: darkColor)),
+              const SizedBox(height: 17),
+              _OverviewLine(label: 'Completed', count: completed, total: tasks.length, color: const Color(0xFF1B9A78)),
+              const SizedBox(height: 16),
+              _OverviewLine(label: 'Pending', count: pending, total: tasks.length, color: const Color(0xFFE5A23B)),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnalyticsMetric extends StatelessWidget {
+  const _AnalyticsMetric({required this.title, required this.value, required this.icon, required this.color});
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFEAF0FA))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: color, size: 21),
+      const SizedBox(height: 12),
+      Text(value, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: darkColor)),
+      Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+    ]),
+  );
+}
+
+class _OverviewLine extends StatelessWidget {
+  const _OverviewLine({required this.label, required this.count, required this.total, required this.color});
+  final String label;
+  final int count;
+  final int total;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = total == 0 ? 0.0 : count / total;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)), const Spacer(), Text('$count', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12))]),
+      const SizedBox(height: 8),
+      ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: value, minHeight: 8, backgroundColor: const Color(0xFFF0F0F5), valueColor: AlwaysStoppedAnimation(color))),
+    ]);
+  }
+}
+
 class TaskDialog extends StatefulWidget {
   const TaskDialog({super.key, this.task, required this.ownerEmail});
 
@@ -1902,6 +2137,7 @@ class _TaskDialogState extends State<TaskDialog> {
       dueDate: _dueDate,
       ownerEmail: widget.task?.ownerEmail ?? widget.ownerEmail,
       isCompleted: widget.task?.isCompleted ?? false,
+      completedAt: widget.task?.completedAt,
     );
     Navigator.pop(context, task);
   }
@@ -2171,7 +2407,7 @@ class _StatCard extends StatelessWidget {
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: Theme.of(context).dividerColor.withOpacity(0.12),
         ),
