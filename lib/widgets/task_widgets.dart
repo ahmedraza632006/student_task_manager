@@ -1,4 +1,5 @@
 part of 'package:student_task_manager/main.dart';
+
 class TaskDialog extends StatefulWidget {
   const TaskDialog({super.key, this.task, required this.ownerEmail});
 
@@ -20,8 +21,9 @@ class _TaskDialogState extends State<TaskDialog> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.task?.title ?? '');
-    _subjectController =
-        TextEditingController(text: widget.task?.subject ?? '');
+    _subjectController = TextEditingController(
+      text: widget.task?.subject ?? '',
+    );
     _dueDate = widget.task?.dueDate ?? DateTime.now();
     _priority = widget.task?.priority ?? 'Medium';
   }
@@ -47,8 +49,7 @@ class _TaskDialogState extends State<TaskDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     final task = StudyTask(
-      id: widget.task?.id ??
-          DateTime.now().microsecondsSinceEpoch.toString(),
+      id: widget.task?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
       subject: _subjectController.text.trim().isEmpty
           ? 'General'
@@ -99,10 +100,10 @@ class _TaskDialogState extends State<TaskDialog> {
                 value: _priority,
                 decoration: const InputDecoration(labelText: 'Priority'),
                 items: ['High', 'Medium', 'Low']
-                    .map((value) => DropdownMenuItem(
-                  value: value,
-                  child: Text(value),
-                ))
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
                     .toList(),
                 onChanged: (value) {
                   if (value != null) setState(() => _priority = value);
@@ -169,7 +170,8 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOverdue = !task.isCompleted &&
+    final isOverdue =
+        !task.isCompleted &&
         task.dueDate.isBefore(DateTime.now()) &&
         !sameDay(task.dueDate, DateTime.now());
 
@@ -226,10 +228,7 @@ class TaskCard extends StatelessWidget {
                       Wrap(
                         spacing: 6,
                         children: [
-                          _SmallTag(
-                            text: task.priority,
-                            color: _priorityColor,
-                          ),
+                          _SmallTag(text: task.priority, color: _priorityColor),
                           if (isOverdue)
                             const _SmallTag(
                               text: 'Overdue',
@@ -401,9 +400,7 @@ class _EmptyState extends StatelessWidget {
             message,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Theme
-                  .of(context)
-                  .hintColor,
+              color: Theme.of(context).hintColor,
               fontSize: 12,
               height: 1.4,
             ),

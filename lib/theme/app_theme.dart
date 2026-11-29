@@ -1,4 +1,5 @@
 part of 'package:student_task_manager/main.dart';
+
 class StudentTaskManagerApp extends StatelessWidget {
   const StudentTaskManagerApp({super.key});
 
@@ -42,16 +43,16 @@ class StudentTaskManagerApp extends StatelessWidget {
               backgroundColor: Colors.white,
               indicatorColor: const Color(0xFFEFF6FF),
               elevation: 0,
-              labelTextStyle: MaterialStateProperty.resolveWith((states) =>
-                  TextStyle(
-                    color: states.contains(MaterialState.selected)
-                        ? primaryColor
-                        : const Color(0xFF64748B),
-                    fontSize: 11,
-                    fontWeight: states.contains(MaterialState.selected)
-                        ? FontWeight.w800
-                        : FontWeight.w500,
-                  ),
+              labelTextStyle: MaterialStateProperty.resolveWith(
+                (states) => TextStyle(
+                  color: states.contains(MaterialState.selected)
+                      ? primaryColor
+                      : const Color(0xFF64748B),
+                  fontSize: 11,
+                  fontWeight: states.contains(MaterialState.selected)
+                      ? FontWeight.w800
+                      : FontWeight.w500,
+                ),
               ),
             ),
             inputDecorationTheme: InputDecorationTheme(
@@ -124,7 +125,10 @@ class StudentTaskManagerApp extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: Color(0xFF60A5FA), width: 1.5),
+                borderSide: const BorderSide(
+                  color: Color(0xFF60A5FA),
+                  width: 1.5,
+                ),
               ),
             ),
             navigationBarTheme: const NavigationBarThemeData(
@@ -138,4 +142,3 @@ class StudentTaskManagerApp extends StatelessWidget {
     );
   }
 }
-

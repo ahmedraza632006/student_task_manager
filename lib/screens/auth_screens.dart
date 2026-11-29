@@ -1,4 +1,5 @@
 part of 'package:student_task_manager/main.dart';
+
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
 
@@ -23,10 +24,7 @@ class _WelcomePageState extends State<WelcomePage>
     _slide = Tween<Offset>(
       begin: const Offset(0, 0.10),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
     _controller.forward();
   }
 
@@ -146,7 +144,7 @@ class _WelcomePageState extends State<WelcomePage>
                     const SizedBox(height: 15),
                     const Text(
                       'Keep assignments organized, set priorities, '
-                          'and never lose track of a deadline.',
+                      'and never lose track of a deadline.',
                       style: TextStyle(
                         color: Color(0xFF64748B),
                         fontSize: 15,
@@ -251,8 +249,8 @@ class _LoginPageState extends State<LoginPage> {
       context,
       MaterialPageRoute(
         builder: (_) => TaskHomePage(
-          userName:
-          '${user['firstName'] ?? ''} ${user['secondName'] ?? ''}'.trim(),
+          userName: '${user['firstName'] ?? ''} ${user['secondName'] ?? ''}'
+              .trim(),
           userEmail: email,
         ),
       ),
@@ -307,8 +305,10 @@ class _LoginPageState extends State<LoginPage> {
                   style: TextStyle(color: Colors.black54, fontSize: 15),
                 ),
                 const SizedBox(height: 32),
-                const Text('Email address',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'Email address',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 9),
                 TextFormField(
                   controller: _emailController,
@@ -328,8 +328,10 @@ class _LoginPageState extends State<LoginPage> {
                   },
                 ),
                 const SizedBox(height: 20),
-                const Text('Password',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'Password',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 9),
                 TextFormField(
                   controller: _passwordController,
@@ -338,9 +340,11 @@ class _LoginPageState extends State<LoginPage> {
                     hintText: 'Enter your password',
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
                     suffixIcon: IconButton(
-                      icon: Icon(_hidePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined),
+                      icon: Icon(
+                        _hidePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                       onPressed: () =>
                           setState(() => _hidePassword = !_hidePassword),
                     ),
@@ -370,8 +374,10 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     child: const Text(
                       'Login',
-                      style:
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -382,10 +388,7 @@ class _LoginPageState extends State<LoginPage> {
                     children: [
                       const Text(
                         "Don't have an account?",
-                        style: TextStyle(
-                          color: Colors.black54,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.black54, fontSize: 13),
                       ),
                       TextButton(
                         onPressed: () async {
@@ -486,10 +489,7 @@ class _SignUpPageState extends State<SignUpPage> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       text,
-      style: const TextStyle(
-        color: darkColor,
-        fontWeight: FontWeight.w600,
-      ),
+      style: const TextStyle(color: darkColor, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -579,15 +579,18 @@ class _SignUpPageState extends State<SignUpPage> {
                     hintText: 'Create a password',
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
                     suffixIcon: IconButton(
-                      icon: Icon(_hidePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined),
+                      icon: Icon(
+                        _hidePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                       onPressed: () =>
                           setState(() => _hidePassword = !_hidePassword),
                     ),
                   ),
                   validator: (value) {
-                    if (value == null || value.isEmpty) return 'Create a password';
+                    if (value == null || value.isEmpty)
+                      return 'Create a password';
                     if (value.length < 6) return 'Use at least 6 characters';
                     return null;
                   },
@@ -601,11 +604,13 @@ class _SignUpPageState extends State<SignUpPage> {
                     hintText: 'Re-enter your password',
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
                     suffixIcon: IconButton(
-                      icon: Icon(_hideConfirmPassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined),
+                      icon: Icon(
+                        _hideConfirmPassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                       onPressed: () => setState(
-                            () => _hideConfirmPassword = !_hideConfirmPassword,
+                        () => _hideConfirmPassword = !_hideConfirmPassword,
                       ),
                     ),
                   ),
@@ -634,8 +639,10 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     child: const Text(
                       'Create Account',
-                      style:
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),

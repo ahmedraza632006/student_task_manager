@@ -1,3 +1,4 @@
+
 part of 'package:student_task_manager/main.dart';
 
 const Color primaryColor = Color(0xFF2563EB);
@@ -8,8 +9,9 @@ const Color surfaceColor = Color(0xFFFFFFFF);
 final Map<String, Map<String, String>> registeredUsers = {};
 final List<StudyTask> allTasks = [];
 
-final ValueNotifier<ThemeMode> studyFlowThemeMode =
-ValueNotifier(ThemeMode.light);
+final ValueNotifier<ThemeMode> studyFlowThemeMode = ValueNotifier(
+  ThemeMode.light,
+);
 
 final ValueNotifier<bool> notificationsEnabled = ValueNotifier(true);
 
@@ -19,52 +21,100 @@ class AppStorage {
   static Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
 
-    final savedUsers = _prefs.getString('studyflow_users');
+    final db = await DatabaseHelper.instance.database;
 
-    if (savedUsers != null) {
-      final decoded = jsonDecode(savedUsers) as Map<String, dynamic>;
+    final migrationCompleted =
+        _prefs.getBool('studyflow_sqlite_migration_completed') ?? false;
 
-      registeredUsers
-        ..clear()
-        ..addAll(
-          decoded.map(
-                (key, value) => MapEntry(
-              key,
-              Map<String, String>.from(value as Map),
-            ),
-          ),
-        );
-    }
+    if (!migrationCompleted) {
+      final savedUsers = _prefs.getString('studyflow_users');
 
-    final savedTasks = _prefs.getString('studyflow_tasks');
+      final savedTasks = _prefs.getString('studyflow_tasks');
 
-    if (savedTasks != null) {
-      final decoded = jsonDecode(savedTasks) as List<dynamic>;
+      await db.transaction((txn) async {
+        if (savedUsers != null) {
+          final decoded = jsonDecode(savedUsers) as Map<String, dynamic>;
 
-      allTasks
-        ..clear()
-        ..addAll(
-          decoded.map(
-                (item) => StudyTask.fromJson(
+          for (final entry in decoded.entries) {
+            final user = Map<String, dynamic>.from(
+              entry.value as Map,
+            );
+
+            await txn.insert(
+              'users',
+              {
+                'firstName': user['firstName'] ?? '',
+                'secondName': user['secondName'] ?? '',
+                'email': user['email'] ?? entry.key,
+                'password': user['password'] ?? '',
+              },
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
+        }
+
+        if (savedTasks != null) {
+          final decoded = jsonDecode(savedTasks) as List<dynamic>;
+
+          for (final item in decoded) {
+            final task = StudyTask.fromJson(
               Map<String, dynamic>.from(item as Map),
-            ),
-          ),
-        );
+            );
+
+            await txn.insert(
+              'tasks',
+              task.toDatabaseMap(),
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
+        }
+      });
+
+      await _prefs.setBool(
+        'studyflow_sqlite_migration_completed',
+        true,
+      );
     }
+
+    final savedUsersFromDatabase = await db.query('users');
+
+    registeredUsers
+      ..clear()
+      ..addEntries(
+        savedUsersFromDatabase.map((user) {
+          final email = user['email'] as String;
+
+          return MapEntry(
+            email,
+            {
+              'firstName': user['firstName'] as String,
+              'secondName': user['secondName'] as String,
+              'email': email,
+              'password': user['password'] as String,
+            },
+          );
+        }),
+      );
+
+    final savedTasksFromDatabase = await db.query('tasks');
+
+    allTasks
+      ..clear()
+      ..addAll(
+        savedTasksFromDatabase.map(
+              (task) => StudyTask.fromDatabaseMap(task),
+        ),
+      );
 
     final themePreferenceInitialized =
         _prefs.getBool('studyflow_theme_preference_initialized') ?? false;
 
     if (!themePreferenceInitialized) {
       await _prefs.setBool('studyflow_dark_mode', false);
-      await _prefs.setBool(
-        'studyflow_theme_preference_initialized',
-        true,
-      );
+      await _prefs.setBool('studyflow_theme_preference_initialized', true);
     }
 
-    studyFlowThemeMode.value =
-    _prefs.getBool('studyflow_dark_mode') == true
+    studyFlowThemeMode.value = _prefs.getBool('studyflow_dark_mode') == true
         ? ThemeMode.dark
         : ThemeMode.light;
 
@@ -73,17 +123,39 @@ class AppStorage {
   }
 
   static Future<void> saveUsers() async {
-    await _prefs.setString(
-      'studyflow_users',
-      jsonEncode(registeredUsers),
-    );
+    final db = await DatabaseHelper.instance.database;
+
+    await db.transaction((txn) async {
+      for (final entry in registeredUsers.entries) {
+        final user = entry.value;
+
+        await txn.insert(
+          'users',
+          {
+            'firstName': user['firstName'] ?? '',
+            'secondName': user['secondName'] ?? '',
+            'email': user['email'] ?? entry.key,
+            'password': user['password'] ?? '',
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 
   static Future<void> saveTasks() async {
-    await _prefs.setString(
-      'studyflow_tasks',
-      jsonEncode(allTasks.map((task) => task.toJson()).toList()),
-    );
+    final db = await DatabaseHelper.instance.database;
+
+    await db.transaction((txn) async {
+      await txn.delete('tasks');
+
+      for (final task in allTasks) {
+        await txn.insert(
+          'tasks',
+          task.toDatabaseMap(),
+        );
+      }
+    });
   }
 
   static Future<void> saveTheme(bool isDark) async {
@@ -127,9 +199,20 @@ class StudyTask {
     'completedAt': completedAt?.toIso8601String(),
   };
 
+  Map<String, dynamic> toDatabaseMap() => {
+    'id': id,
+    'title': title,
+    'subject': subject,
+    'priority': priority,
+    'dueDate': dueDate.toIso8601String(),
+    'ownerEmail': ownerEmail,
+    'isCompleted': isCompleted ? 1 : 0,
+    'completedAt': completedAt?.toIso8601String(),
+  };
+
   factory StudyTask.fromJson(Map<String, dynamic> json) {
     return StudyTask(
-      id: json['id'] as String,
+      id: json['id'].toString(),
       title: json['title'] as String,
       subject: json['subject'] as String? ?? 'General',
       priority: json['priority'] as String? ?? 'Medium',
@@ -139,6 +222,21 @@ class StudyTask {
       completedAt: json['completedAt'] == null
           ? null
           : DateTime.tryParse(json['completedAt'] as String),
+    );
+  }
+
+  factory StudyTask.fromDatabaseMap(Map<String, dynamic> map) {
+    return StudyTask(
+      id: map['id'].toString(),
+      title: map['title'] as String,
+      subject: map['subject'] as String? ?? 'General',
+      priority: map['priority'] as String? ?? 'Medium',
+      dueDate: DateTime.parse(map['dueDate'] as String),
+      ownerEmail: map['ownerEmail'] as String? ?? '',
+      isCompleted: (map['isCompleted'] as int? ?? 0) == 1,
+      completedAt: map['completedAt'] == null
+          ? null
+          : DateTime.tryParse(map['completedAt'] as String),
     );
   }
 }
