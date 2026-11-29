@@ -11,7 +11,7 @@ void main() async {
 
 const Color primaryColor = Color(0xFF2563EB);
 const Color darkColor = Color(0xFF172B4D);
-const Color backgroundColor = Color(0xFFF7F7FC);
+const Color backgroundColor = Color(0xFFF5F8FF);
 const Color surfaceColor = Color(0xFFFFFFFF);
 
 final Map<String, Map<String, String>> registeredUsers = {};
@@ -379,7 +379,7 @@ class _WelcomePageState extends State<WelcomePage>
                           borderRadius: BorderRadius.circular(55),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x333F35C9),
+                              color: Color(0x332563EB),
                               blurRadius: 30,
                               offset: Offset(0, 16),
                             ),
@@ -2069,7 +2069,7 @@ class AnalyticsPage extends StatelessWidget {
                   return Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                     Text('$count', style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w700)),
                     const SizedBox(height: 7),
-                    AnimatedContainer(duration: const Duration(milliseconds: 350), height: barHeight, width: 19, decoration: BoxDecoration(color: isToday ? primaryColor : const Color(0xFFDCD9FF), borderRadius: BorderRadius.circular(9))),
+                    AnimatedContainer(duration: const Duration(milliseconds: 350), height: barHeight, width: 19, decoration: BoxDecoration(color: isToday ? primaryColor : const Color(0xFFBFDBFE), borderRadius: BorderRadius.circular(9))),
                     const SizedBox(height: 9),
                     Text(days[index], style: TextStyle(fontSize: 11, fontWeight: isToday ? FontWeight.w900 : FontWeight.w600, color: isToday ? primaryColor : const Color(0xFF64748B))),
                   ]));
@@ -2131,7 +2131,7 @@ class _OverviewLine extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)), const Spacer(), Text('$count', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12))]),
       const SizedBox(height: 8),
-      ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: value, minHeight: 8, backgroundColor: const Color(0xFFF0F0F5), valueColor: AlwaysStoppedAnimation(color))),
+      ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: value, minHeight: 8, backgroundColor: const Color(0xFFEAF0FA), valueColor: AlwaysStoppedAnimation(color))),
     ]);
   }
 }
