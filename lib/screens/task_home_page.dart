@@ -31,8 +31,8 @@ class _TaskHomePageState extends State<TaskHomePage> {
   List<StudyTask> get _myTasks => allTasks
       .where(
         (task) =>
-            task.ownerEmail == widget.userEmail || task.ownerEmail.isEmpty,
-      )
+    task.ownerEmail == widget.userEmail || task.ownerEmail.isEmpty,
+  )
       .toList();
 
   int get _completedCount => _myTasks.where((task) => task.isCompleted).length;
@@ -42,18 +42,25 @@ class _TaskHomePageState extends State<TaskHomePage> {
   int get _overdueCount => _myTasks
       .where(
         (task) =>
-            !task.isCompleted &&
-            task.dueDate.isBefore(DateTime.now()) &&
-            !sameDay(task.dueDate, DateTime.now()),
-      )
+    !task.isCompleted &&
+        task.dueDate.isBefore(DateTime.now()) &&
+        !sameDay(task.dueDate, DateTime.now()),
+  )
       .length;
 
   double get _progress =>
       _myTasks.isEmpty ? 0 : _completedCount / _myTasks.length;
 
   Future<void> _saveAndRefresh() async {
-    await AppStorage.saveTasks();
+    await AppStorage.loadTasks();
     if (mounted) setState(() {});
+  }
+
+  void _showTaskError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not save task: $error')),
+    );
   }
 
   Future<void> _addTask({StudyTask? task}) async {
@@ -61,50 +68,72 @@ class _TaskHomePageState extends State<TaskHomePage> {
       context: context,
       builder: (_) => TaskDialog(task: task, ownerEmail: widget.userEmail),
     );
-
     if (result == null) return;
 
-    setState(() {
-      if (task == null) {
-        allTasks.add(result);
-      } else {
-        final index = allTasks.indexWhere((item) => item.id == task.id);
-        if (index != -1) allTasks[index] = result;
-      }
-    });
-
-    await AppStorage.saveTasks();
+    try {
+      await AppStorage.upsertTask(result);
+      if (!mounted) return;
+      setState(() {
+        if (task == null) {
+          allTasks.add(result);
+        } else {
+          final index = allTasks.indexWhere((item) => item.id == task.id);
+          if (index != -1) allTasks[index] = result;
+        }
+      });
+    } catch (error) {
+      _showTaskError(error);
+    }
   }
 
   Future<void> _deleteTask(StudyTask task) async {
-    setState(() => allTasks.removeWhere((item) => item.id == task.id));
-    await AppStorage.saveTasks();
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Task deleted')));
+    try {
+      await AppStorage.deleteTask(task.id);
+      if (!mounted) return;
+      setState(() => allTasks.removeWhere((item) => item.id == task.id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Task deleted')),
+      );
+    } catch (error) {
+      _showTaskError(error);
+    }
   }
 
   Future<void> _toggleTask(StudyTask task, bool? value) async {
-    setState(() {
-      task.isCompleted = value ?? false;
-      task.completedAt = task.isCompleted ? DateTime.now() : null;
-    });
-
-    await AppStorage.saveTasks();
+    final completed = value ?? false;
+    final completedAt = completed ? DateTime.now() : null;
+    final changed = StudyTask(
+      id: task.id,
+      title: task.title,
+      subject: task.subject,
+      priority: task.priority,
+      dueDate: task.dueDate,
+      ownerEmail: task.ownerEmail,
+      isCompleted: completed,
+      completedAt: completedAt,
+    );
+    try {
+      await AppStorage.upsertTask(changed);
+      if (!mounted) return;
+      setState(() {
+        task.isCompleted = completed;
+        task.completedAt = completedAt;
+      });
+    } catch (error) {
+      _showTaskError(error);
+    }
   }
 
   List<StudyTask> get _filteredTasks {
     final result = _myTasks.where((task) {
       final matchesSearch =
           task.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          task.subject.toLowerCase().contains(_searchQuery.toLowerCase());
+              task.subject.toLowerCase().contains(_searchQuery.toLowerCase());
 
       final matchesFilter =
           _taskFilter == 'All' ||
-          (_taskFilter == 'Pending' && !task.isCompleted) ||
-          (_taskFilter == 'Completed' && task.isCompleted);
+              (_taskFilter == 'Pending' && !task.isCompleted) ||
+              (_taskFilter == 'Completed' && task.isCompleted);
 
       return matchesSearch && matchesFilter;
     }).toList();
@@ -144,11 +173,21 @@ class _TaskHomePageState extends State<TaskHomePage> {
     );
 
     if (confirmed == true && mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const WelcomePage()),
-        (route) => false,
-      );
+      try {
+        await Supabase.instance.client.auth.signOut();
+        AppStorage.clearUserData();
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const WelcomePage()),
+              (route) => false,
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Log out failed: $error')),
+        );
+      }
     }
   }
 
@@ -182,26 +221,26 @@ class _TaskHomePageState extends State<TaskHomePage> {
 
     final overdueTasks = notificationsEnabled.value
         ? _myTasks.where((task) {
-            final due = DateTime(
-              task.dueDate.year,
-              task.dueDate.month,
-              task.dueDate.day,
-            );
-            return !task.isCompleted && due.isBefore(today);
-          }).toList()
+      final due = DateTime(
+        task.dueDate.year,
+        task.dueDate.month,
+        task.dueDate.day,
+      );
+      return !task.isCompleted && due.isBefore(today);
+    }).toList()
         : <StudyTask>[];
 
     final upcomingTasks = notificationsEnabled.value
         ? _myTasks.where((task) {
-            final due = DateTime(
-              task.dueDate.year,
-              task.dueDate.month,
-              task.dueDate.day,
-            );
-            return !task.isCompleted &&
-                !due.isBefore(today) &&
-                !due.isAfter(weekEnd);
-          }).toList()
+      final due = DateTime(
+        task.dueDate.year,
+        task.dueDate.month,
+        task.dueDate.day,
+      );
+      return !task.isCompleted &&
+          !due.isBefore(today) &&
+          !due.isAfter(weekEnd);
+    }).toList()
         : <StudyTask>[];
 
     final completedTasks = _myTasks.where((task) {
@@ -241,82 +280,82 @@ class _TaskHomePageState extends State<TaskHomePage> {
               constraints: const BoxConstraints(maxHeight: 420),
               child: notificationCount == 0
                   ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.notifications_off_outlined,
-                          size: 48,
-                          color: Theme.of(context).hintColor,
-                        ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          'You are all caught up!',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          notificationsEnabled.value
-                              ? 'There are no new task notifications.'
-                              : 'Task reminders are currently disabled.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    )
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.notifications_off_outlined,
+                    size: 48,
+                    color: Theme.of(context).hintColor,
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'You are all caught up!',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    notificationsEnabled.value
+                        ? 'There are no new task notifications.'
+                        : 'Task reminders are currently disabled.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              )
                   : SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (overdueTasks.isNotEmpty) ...[
-                            _notificationSection(
-                              'Overdue Tasks',
-                              Icons.warning_amber_rounded,
-                              Colors.red,
-                            ),
-                            ...overdueTasks.map(
-                              (task) => _notificationTile(
-                                task.title,
-                                'Deadline passed: ${formatDate(task.dueDate)}',
-                                Icons.error_outline_rounded,
-                                Colors.red,
-                                dialogContext,
-                              ),
-                            ),
-                          ],
-                          if (upcomingTasks.isNotEmpty) ...[
-                            _notificationSection(
-                              'Upcoming Deadlines',
-                              Icons.calendar_month_rounded,
-                              Colors.orange,
-                            ),
-                            ...upcomingTasks.map(
-                              (task) => _notificationTile(
-                                task.title,
-                                'Due: ${formatDate(task.dueDate)}',
-                                Icons.schedule_rounded,
-                                Colors.orange,
-                                dialogContext,
-                              ),
-                            ),
-                          ],
-                          if (completedTasks.isNotEmpty) ...[
-                            _notificationSection(
-                              'Recently Completed',
-                              Icons.check_circle_rounded,
-                              Colors.green,
-                            ),
-                            ...completedTasks.map(
-                              (task) => _notificationTile(
-                                task.title,
-                                'Completed successfully',
-                                Icons.task_alt_rounded,
-                                Colors.green,
-                                dialogContext,
-                              ),
-                            ),
-                          ],
-                        ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (overdueTasks.isNotEmpty) ...[
+                      _notificationSection(
+                        'Overdue Tasks',
+                        Icons.warning_amber_rounded,
+                        Colors.red,
                       ),
-                    ),
+                      ...overdueTasks.map(
+                            (task) => _notificationTile(
+                          task.title,
+                          'Deadline passed: ${formatDate(task.dueDate)}',
+                          Icons.error_outline_rounded,
+                          Colors.red,
+                          dialogContext,
+                        ),
+                      ),
+                    ],
+                    if (upcomingTasks.isNotEmpty) ...[
+                      _notificationSection(
+                        'Upcoming Deadlines',
+                        Icons.calendar_month_rounded,
+                        Colors.orange,
+                      ),
+                      ...upcomingTasks.map(
+                            (task) => _notificationTile(
+                          task.title,
+                          'Due: ${formatDate(task.dueDate)}',
+                          Icons.schedule_rounded,
+                          Colors.orange,
+                          dialogContext,
+                        ),
+                      ),
+                    ],
+                    if (completedTasks.isNotEmpty) ...[
+                      _notificationSection(
+                        'Recently Completed',
+                        Icons.check_circle_rounded,
+                        Colors.green,
+                      ),
+                      ...completedTasks.map(
+                            (task) => _notificationTile(
+                          task.title,
+                          'Completed successfully',
+                          Icons.task_alt_rounded,
+                          Colors.green,
+                          dialogContext,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
           actions: [
@@ -344,12 +383,12 @@ class _TaskHomePageState extends State<TaskHomePage> {
   }
 
   Widget _notificationTile(
-    String title,
-    String message,
-    IconData icon,
-    Color color,
-    BuildContext dialogContext,
-  ) {
+      String title,
+      String message,
+      IconData icon,
+      Color color,
+      BuildContext dialogContext,
+      ) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
@@ -402,10 +441,10 @@ class _TaskHomePageState extends State<TaskHomePage> {
       body: IndexedStack(index: _selectedIndex, children: pages),
       floatingActionButton: _selectedIndex == 0 || _selectedIndex == 1
           ? FloatingActionButton.extended(
-              onPressed: () => _addTask(),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add Task'),
-            )
+        onPressed: () => _addTask(),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Task'),
+      )
           : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -800,12 +839,12 @@ class _TaskHomePageState extends State<TaskHomePage> {
               .take(3)
               .map(
                 (task) => TaskCard(
-                  task: task,
-                  onToggle: (value) => _toggleTask(task, value),
-                  onEdit: () => _addTask(task: task),
-                  onDelete: () => _deleteTask(task),
-                ),
-              ),
+              task: task,
+              onToggle: (value) => _toggleTask(task, value),
+              onEdit: () => _addTask(task: task),
+              onDelete: () => _deleteTask(task),
+            ),
+          ),
       ],
     );
   }
@@ -849,24 +888,24 @@ class _TaskHomePageState extends State<TaskHomePage> {
         Expanded(
           child: _filteredTasks.isEmpty
               ? const _EmptyState(
-                  icon: Icons.checklist_rounded,
-                  title: 'No tasks found',
-                  message: 'Add a task or change your search and filters.',
-                )
+            icon: Icons.checklist_rounded,
+            title: 'No tasks found',
+            message: 'Add a task or change your search and filters.',
+          )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
-                  itemCount: _filteredTasks.length,
-                  itemBuilder: (context, index) {
-                    final task = _filteredTasks[index];
+            padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
+            itemCount: _filteredTasks.length,
+            itemBuilder: (context, index) {
+              final task = _filteredTasks[index];
 
-                    return TaskCard(
-                      task: task,
-                      onToggle: (value) => _toggleTask(task, value),
-                      onEdit: () => _addTask(task: task),
-                      onDelete: () => _deleteTask(task),
-                    );
-                  },
-                ),
+              return TaskCard(
+                task: task,
+                onToggle: (value) => _toggleTask(task, value),
+                onEdit: () => _addTask(task: task),
+                onDelete: () => _deleteTask(task),
+              );
+            },
+          ),
         ),
       ],
     );
@@ -933,18 +972,18 @@ class _TaskHomePageState extends State<TaskHomePage> {
           children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
               .map(
                 (day) => Expanded(
-                  child: Center(
-                    child: Text(
-                      day,
-                      style: TextStyle(
-                        color: Theme.of(context).hintColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+              child: Center(
+                child: Text(
+                  day,
+                  style: TextStyle(
+                    color: Theme.of(context).hintColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              )
+              ),
+            ),
+          )
               .toList(),
         ),
         const SizedBox(height: 10),
@@ -971,7 +1010,7 @@ class _TaskHomePageState extends State<TaskHomePage> {
                   );
 
                   final hasTasks = _myTasks.any(
-                    (task) => sameDay(task.dueDate, date),
+                        (task) => sameDay(task.dueDate, date),
                   );
                   final selected = sameDay(date, _selectedDate);
                   final today = sameDay(date, DateTime.now());
@@ -1037,7 +1076,7 @@ class _TaskHomePageState extends State<TaskHomePage> {
           )
         else
           ...selectedTasks.map(
-            (task) => TaskCard(
+                (task) => TaskCard(
               task: task,
               onToggle: (value) => _toggleTask(task, value),
               onEdit: () => _addTask(task: task),
@@ -1250,15 +1289,36 @@ class _TaskHomePageState extends State<TaskHomePage> {
     );
 
     if (result == true) {
+      final previousFirstName = user['firstName'];
+      final previousSecondName = user['secondName'];
       user['firstName'] = firstName.text.trim();
       user['secondName'] = secondName.text.trim();
 
-      _currentUserName = '${firstName.text.trim()} ${secondName.text.trim()}'
-          .trim();
-
-      await AppStorage.saveUsers();
-
-      if (mounted) setState(() {});
+      try {
+        await AppStorage.saveUsers();
+        if (mounted) {
+          setState(() {
+            _currentUserName =
+                '${firstName.text.trim()} ${secondName.text.trim()}'.trim();
+          });
+        }
+      } catch (error) {
+        if (previousFirstName == null) {
+          user.remove('firstName');
+        } else {
+          user['firstName'] = previousFirstName;
+        }
+        if (previousSecondName == null) {
+          user.remove('secondName');
+        } else {
+          user['secondName'] = previousSecondName;
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Profile update failed: $error')),
+          );
+        }
+      }
     }
 
     firstName.dispose();

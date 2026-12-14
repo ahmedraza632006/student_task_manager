@@ -144,7 +144,7 @@ class _WelcomePageState extends State<WelcomePage>
                     const SizedBox(height: 15),
                     const Text(
                       'Keep assignments organized, set priorities, '
-                      'and never lose track of a deadline.',
+                          'and never lose track of a deadline.',
                       style: TextStyle(
                         color: Color(0xFF64748B),
                         fontSize: 15,
@@ -222,6 +222,7 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -230,31 +231,53 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _login() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate() || _isLoading) return;
+    setState(() => _isLoading = true);
 
     final email = _emailController.text.trim().toLowerCase();
-    final user = registeredUsers[email];
+    try {
+      final client = Supabase.instance.client;
+      final result = await client.auth.signInWithPassword(
+        email: email,
+        password: _passwordController.text,
+      );
+      final user = result.user;
+      if (user == null || user.emailConfirmedAt == null) {
+        await client.auth.signOut();
+        throw const AuthException('Please verify your email before logging in.');
+      }
 
-    if (user == null || user['password'] != _passwordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Account not found or password is incorrect.'),
+      await AppStorage.loadUserData();
+      final profile = registeredUsers[email];
+      final firstName = profile?['firstName'] ??
+          (user.userMetadata?['first_name'] ?? '').toString();
+      final secondName = profile?['secondName'] ??
+          (user.userMetadata?['second_name'] ?? '').toString();
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TaskHomePage(
+            userName: '$firstName $secondName'.trim(),
+            userEmail: email,
+          ),
         ),
       );
-      return;
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Login failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => TaskHomePage(
-          userName: '${user['firstName'] ?? ''} ${user['secondName'] ?? ''}'
-              .trim(),
-          userEmail: email,
-        ),
-      ),
-    );
   }
 
   @override
@@ -364,7 +387,7 @@ class _LoginPageState extends State<LoginPage> {
                   height: 54,
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _login,
+                    onPressed: _isLoading ? null : _login,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
@@ -372,8 +395,8 @@ class _LoginPageState extends State<LoginPage> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text(
-                      'Login',
+                    child: Text(
+                      _isLoading ? 'Signing in...' : 'Login',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -436,6 +459,7 @@ class _SignUpPageState extends State<SignUpPage> {
   final _confirmPassword = TextEditingController();
   bool _hidePassword = true;
   bool _hideConfirmPassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -458,31 +482,52 @@ class _SignUpPageState extends State<SignUpPage> {
     if (!email.contains('@') || !email.contains('.')) {
       return 'Enter a valid email address';
     }
-    if (registeredUsers.containsKey(email)) {
-      return 'This email is already registered';
-    }
     return null;
   }
 
   Future<void> _signUp() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate() || _isLoading) return;
+    setState(() => _isLoading = true);
 
     final email = _email.text.trim().toLowerCase();
-    registeredUsers[email] = {
-      'firstName': _firstName.text.trim(),
-      'secondName': _secondName.text.trim(),
-      'email': email,
-      'password': _password.text,
-    };
-    await AppStorage.saveUsers();
+    final firstName = _firstName.text.trim();
+    final secondName = _secondName.text.trim();
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Account created successfully! Please log in.'),
-      ),
-    );
-    Navigator.pop(context);
+    try {
+      final result = await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: _password.text,
+        data: {
+          'first_name': firstName,
+          'second_name': secondName,
+        },
+      );
+      if (!mounted) return;
+      if (result.session != null) {
+        await Supabase.instance.client.auth.signOut();
+        throw const AuthException(
+          'Email confirmation is disabled in Supabase. Enable Confirm email first.',
+        );
+      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VerifyEmailPage(email: email),
+        ),
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sign up failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Widget _label(String text) => Padding(
@@ -610,7 +655,7 @@ class _SignUpPageState extends State<SignUpPage> {
                             : Icons.visibility_off_outlined,
                       ),
                       onPressed: () => setState(
-                        () => _hideConfirmPassword = !_hideConfirmPassword,
+                            () => _hideConfirmPassword = !_hideConfirmPassword,
                       ),
                     ),
                   ),
@@ -629,7 +674,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   height: 54,
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _signUp,
+                    onPressed: _isLoading ? null : _signUp,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
@@ -637,8 +682,8 @@ class _SignUpPageState extends State<SignUpPage> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text(
-                      'Create Account',
+                    child: Text(
+                      _isLoading ? 'Creating account...' : 'Create Account',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -648,6 +693,148 @@ class _SignUpPageState extends State<SignUpPage> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class VerifyEmailPage extends StatefulWidget {
+  final String email;
+  const VerifyEmailPage({super.key, required this.email});
+
+  @override
+  State<VerifyEmailPage> createState() => _VerifyEmailPageState();
+}
+
+class _VerifyEmailPageState extends State<VerifyEmailPage> {
+  final _codeController = TextEditingController();
+  bool _isBusy = false;
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verify() async {
+    final code = _codeController.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter the six-digit email code.')),
+      );
+      return;
+    }
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      final client = Supabase.instance.client;
+      final result = await client.auth.verifyOTP(
+        email: widget.email,
+        token: code,
+        type: OtpType.email,
+      );
+      final user = result.user ?? client.auth.currentUser;
+      if (user == null || client.auth.currentSession == null) {
+        throw const AuthException('Verification did not create a session. Please sign in.');
+      }
+      final firstName = (user.userMetadata?['first_name'] ?? '').toString();
+      final secondName = (user.userMetadata?['second_name'] ?? '').toString();
+      await client.from('profiles').upsert({
+        'id': user.id,
+        'first_name': firstName,
+        'second_name': secondName,
+      });
+      await client.auth.signOut();
+      AppStorage.clearUserData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Email verified! Please log in.')),
+      );
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+            (route) => false,
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verification failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      await Supabase.instance.client.auth.resend(
+        email: widget.email,
+        type: OtpType.signup,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('If eligible, a new email has been sent.')),
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to resend: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Verify your email')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.mark_email_read_outlined,
+                  color: primaryColor, size: 64),
+              const SizedBox(height: 24),
+              const Text('Enter the verification code',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Text('We sent an email verification code to ${widget.email}.'),
+              const SizedBox(height: 24),
+              TextField(
+                controller: _codeController,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: const InputDecoration(
+                  labelText: 'Six-digit code',
+                  prefixIcon: Icon(Icons.lock_clock_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _isBusy ? null : _verify,
+                child: Text(_isBusy ? 'Processing...' : 'Verify email'),
+              ),
+              TextButton(
+                onPressed: _isBusy ? null : _resend,
+                child: const Text('Resend code'),
+              ),
+            ],
           ),
         ),
       ),
